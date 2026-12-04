@@ -9,7 +9,7 @@ import { scaleToGrams, sumTotals } from "../lib/nutrition";
 import { defaultUnit, type Food, gramsFor, type Modifier, parseMeal, type ParsedItem, per100, searchFoods } from "../lib/parse";
 import { aiParseMeal } from "../lib/ai";
 import { getPendingMedia } from "../lib/pending";
-import { addLogs, getApiKey, getGoal, logsForDay } from "../lib/store";
+import { addLogs, getApiKey, getGoal, logsForDay, type Meal, mealAt, MEALS } from "../lib/store";
 
 const FOODS = foodsJson as unknown as Food[]; // JSON tipi seyrek birimleri undefined olarak çıkarıyor
 const MODIFIERS = modifiersJson as Modifier[];
@@ -34,7 +34,8 @@ const unitLabel = (r: Row) =>
 
 export default function Result() {
   const c = useColors();
-  const { text = "", media: hasMedia } = useLocalSearchParams<{ text?: string; media?: string }>();
+  const { text = "", media: hasMedia, meal: mealParam } = useLocalSearchParams<{ text?: string; media?: string; meal?: Meal }>();
+  const mealKey = MEALS.some((m) => m.key === mealParam) ? mealParam! : mealAt(new Date());
   const media = hasMedia === "1" ? getPendingMedia() : null;
   // Fotoğraf/seste yerleşik sistemin çözeceği metin yok; sadece varsa nota bakar
   const [rows, setRows] = useState<Row[]>(() => toRows(parseMeal(text, FOODS, MODIFIERS)));
@@ -106,9 +107,9 @@ export default function Result() {
           fat_g: n.fat_g,
         };
       }),
+      mealKey,
     );
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
+    router.dismissTo("/"); // ekleme ekranını da kapatıp ana sayfaya dön
   };
 
   if (source === "loading") {

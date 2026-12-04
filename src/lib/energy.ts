@@ -45,3 +45,12 @@ export function dailyNeed(p: Profile): number {
 export function goalCalories(p: Profile): number {
   return Math.max(dailyNeed(p) + GOALS[p.goal].delta, bmr(p));
 }
+
+/** Hedef kaloriden makro hedefleri (g): %50 karbonhidrat, %20 protein, %30 yağ */
+export function macroTargets(goal: number) {
+  return {
+    carbs_g: Math.round((goal * 0.5) / 4),
+    protein_g: Math.round((goal * 0.2) / 4),
+    fat_g: Math.round((goal * 0.3) / 9),
+  };
+}

@@ -53,7 +53,8 @@
           "photosPermission": "Galeriden yemek fotoğrafı seçebilmen için."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "extra": {
       "router": {

@@ -2,14 +2,14 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";
 
-// Sıcak kırık beyaz zemin + koyu yeşil vurgu; koyu temada yeşilimsi siyah
+// Açık gri zemin, beyaz kartlar, turkuaz/mavi vurgular; koyu temada lacivertimsi siyah
 const light = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, primary: "#2F7D4F", background: "#F6F4EF", card: "#FFFFFF", text: "#1C1F1A", border: "#E5E1D8" },
+  colors: { ...DefaultTheme.colors, primary: "#1A8CDB", background: "#F5F6F8", card: "#FFFFFF", text: "#2C3A4B", border: "#ECEEF2" },
 };
 const dark = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, primary: "#5CC489", background: "#0F1210", card: "#181C19", text: "#ECEFEA", border: "#2A2F2B" },
+  colors: { ...DarkTheme.colors, primary: "#4AB0F5", background: "#0E1318", card: "#18202A", text: "#E8EDF2", border: "#25303B" },
 };
 
 export default function RootLayout() {
@@ -25,7 +25,8 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: theme.colors.background },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Bugün", headerLargeTitle: true }} />
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="add" options={{ title: "Ekle" }} />
         <Stack.Screen name="result" options={{ title: "Hesaplama" }} />
         <Stack.Screen name="history" options={{ title: "Geçmiş" }} />
         <Stack.Screen name="settings" options={{ title: "Bilgilerim ve Hedef" }} />

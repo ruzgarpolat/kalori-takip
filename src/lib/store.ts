@@ -2,7 +2,26 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { goalCalories, type Profile } from "./energy";
 
+export type Meal = "kahvalti" | "ogle" | "aksam" | "ara";
+
+/** Öğünler: günlük hedefin payı ve simgesi */
+export const MEALS: { key: Meal; label: string; share: number; icon: "cafe" | "restaurant" | "moon" | "nutrition" }[] = [
+  { key: "kahvalti", label: "Kahvaltı", share: 0.25, icon: "cafe" },
+  { key: "ogle", label: "Öğle yemeği", share: 0.35, icon: "restaurant" },
+  { key: "aksam", label: "Akşam yemeği", share: 0.3, icon: "moon" },
+  { key: "ara", label: "Ara öğün", share: 0.1, icon: "nutrition" },
+];
+
+/** Saate göre öğün (eski, öğünsüz kayıtlar ve varsayılan seçim için) */
+export function mealAt(d: Date): Meal {
+  const h = d.getHours();
+  return h >= 5 && h < 11 ? "kahvalti" : h >= 11 && h < 16 ? "ogle" : h >= 16 && h < 22 ? "aksam" : "ara";
+}
+
+export const mealOf = (log: FoodLog): Meal => log.meal ?? mealAt(new Date(log.eaten_at));
+
 export type FoodLog = {
+  meal?: Meal; // ilk sürümdeki kayıtlarda yok
   id: string;
   eaten_at: string; // ISO tarih
   name: string;
@@ -33,9 +52,9 @@ export async function logsForDay(day: Date): Promise<FoodLog[]> {
     .sort((a, b) => a.eaten_at.localeCompare(b.eaten_at));
 }
 
-export async function addLogs(items: Omit<FoodLog, "id" | "eaten_at">[]) {
+export async function addLogs(items: Omit<FoodLog, "id" | "eaten_at" | "meal">[], meal: Meal) {
   const now = new Date().toISOString();
-  const added = items.map((item, i) => ({ ...item, id: `${Date.now()}-${i}`, eaten_at: now }));
+  const added = items.map((item, i) => ({ ...item, meal, id: `${Date.now()}-${i}`, eaten_at: now }));
   await writeAll([...(await readAll()), ...added]);
 }
 
