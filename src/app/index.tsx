@@ -1,9 +1,13 @@
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { router, Stack, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { Button, Card, Input, LogList, Macros, T, s, useColors } from "../components/ui";
+import { ScrollView, View } from "react-native";
+import { Button, CalorieRing, Card, HeaderIcon, IconButton, Input, LogList, Macros, notify, T, s, useColors } from "../components/ui";
+import type { Media } from "../lib/ai";
+import { audioFromUri, pickPhoto } from "../lib/media";
 import { sumTotals } from "../lib/nutrition";
-import { deleteLog, type FoodLog, getGoal, getProfile, logsForDay } from "../lib/store";
+import { setPendingMedia } from "../lib/pending";
+import { deleteLog, type FoodLog, getApiKey, getGoal, getProfile, logsForDay } from "../lib/store";
 
 export default function Home() {
   const c = useColors();
@@ -11,6 +15,56 @@ export default function Home() {
   const [goal, setGoal] = useState(2000);
   const [text, setText] = useState("");
   const [hasProfile, setHasProfile] = useState(true);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  /** Fotoğraf ve ses sadece yapay zekâyla çözülebilir; anahtar yoksa ayarlara yönlendir */
+  const needKey = async () => {
+    if (await getApiKey()) return false;
+    notify("Yapay zekâ anahtarı gerekli", "Fotoğraf ve sesle giriş için Ayarlar'dan ücretsiz Gemini anahtarını gir.");
+    return true;
+  };
+
+  const sendMedia = (media: Media) => {
+    setPendingMedia(media);
+    router.push({ pathname: "/result", params: { text, media: "1" } });
+  };
+
+  const photo = async (camera: boolean) => {
+    if (await needKey()) return;
+    try {
+      setBusy(true);
+      const media = await pickPhoto(camera);
+      if (media) sendMedia(media);
+    } catch (e) {
+      notify("Fotoğraf alınamadı", e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleVoice = async () => {
+    try {
+      if (recording) {
+        setRecording(false);
+        await recorder.stop();
+        if (recorder.uri) sendMedia(await audioFromUri(recorder.uri));
+        return;
+      }
+      if (await needKey()) return;
+      if (!(await requestRecordingPermissionsAsync()).granted) {
+        return notify("Mikrofon izni yok", "Telefon ayarlarından mikrofon izni verebilirsin.");
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+    } catch (e) {
+      setRecording(false);
+      notify("Ses kaydedilemedi", e instanceof Error ? e.message : String(e));
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -27,21 +81,15 @@ export default function Home() {
   };
 
   const totals = sumTotals(logs);
-  const progress = Math.min(totals.calories / goal, 1);
-  const over = totals.calories > goal;
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
       <Stack.Screen
         options={{
           headerRight: () => (
-            <View style={{ flexDirection: "row", gap: 16 }}>
-              <Pressable onPress={() => router.push("/history")} accessibilityRole="button">
-                <T bold>Geçmiş</T>
-              </Pressable>
-              <Pressable onPress={() => router.push("/settings")} accessibilityRole="button">
-                <T bold>Ayarlar</T>
-              </Pressable>
+            <View style={{ flexDirection: "row", gap: 20 }}>
+              <HeaderIcon icon="calendar-outline" label="Geçmiş" onPress={() => router.push("/history")} />
+              <HeaderIcon icon="person-circle-outline" label="Ayarlar" onPress={() => router.push("/settings")} />
             </View>
           ),
         }}
@@ -50,24 +98,17 @@ export default function Home() {
       {!hasProfile && (
         <Card>
           <T bold size={17}>Günlük ihtiyacını hesaplayalım</T>
-          <T muted>Boy, kilo, yaş ve hareket düzeyine göre sana özel kalori hedefi belirleyelim. Şu an varsayılan 2000 kcal kullanılıyor.</T>
-          <Button title="Bilgilerimi Gir" onPress={() => router.push("/settings")} />
+          <T muted>Boy, kilo ve yaşına göre sana özel hedef belirleyelim. Şimdilik 2000 kcal kullanılıyor.</T>
+          <Button title="Bilgilerimi gir" icon="arrow-forward" onPress={() => router.push("/settings")} />
         </Card>
       )}
 
       <Card>
-        <T muted>Bugün</T>
-        <T bold size={32}>{`${totals.calories} / ${goal} kcal`}</T>
-        <View
-          style={{ height: 12, borderRadius: 6, backgroundColor: c.border, overflow: "hidden" }}
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: goal, now: totals.calories }}
-        >
-          <View style={{ width: `${progress * 100}%`, height: "100%", backgroundColor: over ? c.danger : c.primary }} />
+        <CalorieRing eaten={totals.calories} goal={goal} />
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 24 }}>
+          <Stat label="Yenen" value={totals.calories} />
+          <Stat label="Hedef" value={goal} />
         </View>
-        <T muted size={13}>
-          {over ? `Hedefi ${totals.calories - goal} kcal aştın` : `Kalan hakkın: ${goal - totals.calories} kcal`}
-        </T>
         <Macros {...totals} />
       </Card>
 
@@ -76,17 +117,34 @@ export default function Home() {
         <Input
           value={text}
           onChangeText={setText}
-          placeholder="ör. 1 porsiyon pilav, 1 porsiyon tavuk şiş, çeyrek avuç fındık"
+          placeholder="ör. 1 porsiyon pilav, tavuk şiş, çeyrek avuç fındık"
           multiline
-          style={{ minHeight: 80, textAlignVertical: "top" }}
+          style={{ minHeight: 88, textAlignVertical: "top" }}
           accessibilityLabel="Yediklerin"
         />
-        <Button
-          big
-          title="Hesapla"
-          disabled={!text.trim()}
-          onPress={() => router.push({ pathname: "/result", params: { text } })}
-        />
+        {recording ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <T bold color={c.danger}>Dinliyorum…</T>
+              <T muted size={13}>Ne yediğini söyle, bitince durdur.</T>
+            </View>
+            <IconButton icon="stop" label="Kaydı bitir" active onPress={toggleVoice} />
+          </View>
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Hesapla"
+                disabled={!text.trim() || busy}
+                onPress={() => router.push({ pathname: "/result", params: { text } })}
+              />
+            </View>
+            <IconButton icon="camera-outline" label="Fotoğraf çek" disabled={busy} onPress={() => photo(true)} />
+            <IconButton icon="images-outline" label="Galeriden fotoğraf seç" disabled={busy} onPress={() => photo(false)} />
+            <IconButton icon="mic-outline" label="Sesle söyle" disabled={busy} onPress={toggleVoice} />
+          </View>
+        )}
+        <T muted size={12}>Fotoğraf ve seste yazdığın metin not olarak eklenir.</T>
       </Card>
 
       <Card>
@@ -94,5 +152,14 @@ export default function Home() {
         <LogList logs={logs} onDelete={remove} />
       </Card>
     </ScrollView>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={{ alignItems: "center" }}>
+      <T bold size={17}>{`${value}`}</T>
+      <T muted size={12}>{`${label} · kcal`}</T>
+    </View>
   );
 }

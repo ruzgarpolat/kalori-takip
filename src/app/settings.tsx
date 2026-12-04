@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Card, Input, T, s, useColors } from "../components/ui";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Button, Card, Input, notify, T, s, useColors } from "../components/ui";
 import { ACTIVITY, bmr, dailyNeed, GOALS, goalCalories, type Profile, validateProfile } from "../lib/energy";
 import { getApiKey, getGoal, getProfile, saveProfile, setApiKey, setGoal } from "../lib/store";
 
@@ -36,7 +36,7 @@ export default function Settings() {
   const error = validateProfile(profile);
 
   const save = async () => {
-    if (error) return Alert.alert("Eksik veya hatalı bilgi", error);
+    if (error) return notify("Eksik veya hatalı bilgi", error);
     await saveProfile(profile);
     setManualGoal(String(goalCalories(profile)));
     if (router.canGoBack()) router.back();
@@ -44,9 +44,9 @@ export default function Settings() {
 
   const saveManual = async () => {
     const value = parseInt(manualGoal, 10);
-    if (!(value >= 800 && value <= 10000)) return Alert.alert("Geçersiz hedef", "Hedef 800 ile 10000 kcal arasında olmalı.");
+    if (!(value >= 800 && value <= 10000)) return notify("Geçersiz hedef", "Hedef 800 ile 10000 kcal arasında olmalı.");
     await setGoal(value);
-    Alert.alert("Kaydedildi", "Günlük hedefin elle ayarlandı.");
+    notify("Kaydedildi", "Günlük hedefin elle ayarlandı.");
   };
 
   return (
@@ -174,15 +174,13 @@ function Options<K extends string>(props: {
             accessibilityState={{ selected }}
             onPress={() => props.onChange(k)}
             style={{
-              borderWidth: 1.5,
-              borderColor: selected ? c.primary : c.border,
-              backgroundColor: selected ? c.primary : "transparent",
-              borderRadius: 10,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
+              backgroundColor: selected ? c.primary : c.field,
+              borderRadius: 12,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
             }}
           >
-            <Text style={{ color: selected ? "#fff" : c.text, fontSize: 14 }}>{label}</Text>
+            <Text style={{ color: selected ? c.onPrimary : c.text, fontSize: 14, fontWeight: selected ? "600" : "400" }}>{label}</Text>
           </Pressable>
         );
       })}

@@ -16,8 +16,6 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "blockedPermissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -41,7 +39,21 @@
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Ne yediğini sesle söyleyebilmen için mikrofon kullanılır."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Tabağının fotoğrafını çekip kalorisini hesaplamak için kamera kullanılır.",
+          "photosPermission": "Galeriden yemek fotoğrafı seçebilmen için."
+        }
+      ],
+      "expo-asset"
     ],
     "extra": {
       "router": {

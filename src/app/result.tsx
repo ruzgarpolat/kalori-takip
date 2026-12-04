@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Card, Input, Macros, T, s, useColors } from "../components/ui";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, Card, Input, Label, Macros, T, s, useColors } from "../components/ui";
 import foodsJson from "../data/foods.json";
 import modifiersJson from "../data/modifiers.json";
 import { scaleToGrams, sumTotals } from "../lib/nutrition";
 import { defaultUnit, type Food, gramsFor, type Modifier, parseMeal, type ParsedItem, per100, searchFoods } from "../lib/parse";
 import { aiParseMeal } from "../lib/ai";
+import { getPendingMedia } from "../lib/pending";
 import { addLogs, getApiKey, getGoal, logsForDay } from "../lib/store";
 
 const FOODS = foodsJson as unknown as Food[]; // JSON tipi seyrek birimleri undefined olarak çıkarıyor
@@ -32,8 +34,10 @@ const unitLabel = (r: Row) =>
 
 export default function Result() {
   const c = useColors();
-  const { text } = useLocalSearchParams<{ text: string }>();
-  const [rows, setRows] = useState<Row[]>(() => toRows(parseMeal(text ?? "", FOODS, MODIFIERS)));
+  const { text = "", media: hasMedia } = useLocalSearchParams<{ text?: string; media?: string }>();
+  const media = hasMedia === "1" ? getPendingMedia() : null;
+  // Fotoğraf/seste yerleşik sistemin çözeceği metin yok; sadece varsa nota bakar
+  const [rows, setRows] = useState<Row[]>(() => toRows(parseMeal(text, FOODS, MODIFIERS)));
   // "ai": yapay zekâ çözdü, "offline": yerleşik sistem, "loading": bekleniyor
   const [source, setSource] = useState<"ai" | "offline" | "loading">("loading");
   const [aiError, setAiError] = useState("");
@@ -46,9 +50,9 @@ export default function Result() {
     getGoal().then(setGoalState);
     let alive = true;
     getApiKey().then(async (key) => {
-      if (!key || !text?.trim()) return alive && setSource("offline");
+      if (!key || (!text.trim() && !media)) return alive && setSource("offline");
       try {
-        const items = await aiParseMeal(text, key);
+        const items = await aiParseMeal(text, key, media ?? undefined);
         if (!alive) return;
         if (items.length) {
           setRows(toRows(items));
@@ -122,8 +126,8 @@ export default function Result() {
         <Text style={{ color: c.danger, fontSize: 13 }}>{`Yapay zekâ kullanılamadı (${aiError}). Yerleşik sistemle hesaplandı.`}</Text>
       )}
       <Card>
-        <T muted>Bu öğün</T>
-        <T bold size={28}>{`${meal.calories} kcal`}</T>
+        <Label>Bu öğün</Label>
+        <T bold size={34}>{`${meal.calories} kcal`}</T>
         <Macros {...meal} />
         <T size={15}>
           {remaining >= 0
@@ -146,7 +150,7 @@ export default function Result() {
                 hitSlop={12}
                 onPress={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
               >
-                <Text style={{ color: c.danger, fontWeight: "600" }}>Sil</Text>
+                <Ionicons name="trash-outline" size={20} color={c.muted} />
               </Pressable>
             </View>
 
@@ -211,8 +215,8 @@ export default function Result() {
         </T>
       </View>
 
-      <Button title="Kaydet" onPress={save} loading={saving} disabled={known.length === 0} />
-      <Button title="Vazgeç" variant="secondary" onPress={() => router.back()} />
+      <Button big title="Kaydet" icon="checkmark" onPress={save} loading={saving} disabled={known.length === 0} />
+      <Button title="Vazgeç" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
     </ScrollView>
   );
 }
@@ -223,9 +227,9 @@ function Chip({ label, onPress }: { label: string; onPress: () => void }) {
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={{ borderWidth: 1, borderColor: c.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}
+      style={{ backgroundColor: c.soft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
     >
-      <Text style={{ color: c.primary, fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }

@@ -22,14 +22,23 @@ const SCHEMA = {
   required: ["items"],
 };
 
-const prompt = (meal: string) => `Sen bir diyetisyensin. Kullanıcı Türkçe olarak ne yediğini yazdı.
+/** Fotoğraf ya da ses kaydı: base64 (önünde "data:" olmadan) */
+export type Media = { type: "image" | "audio"; data: string; mime_type: string };
+
+const SOURCE = {
+  text: "Türkçe olarak ne yediğini yazdı",
+  image: "yediklerinin fotoğrafını gönderdi; fotoğraftaki yemekleri ve porsiyonları tahmin et",
+  audio: "ne yediğini Türkçe sesli söyledi; ses kaydını dinle",
+};
+
+const prompt = (meal: string, media?: Media) => `Sen bir diyetisyensin. Kullanıcı ${SOURCE[media?.type ?? "text"]}.
 Her yemeği/içeceği ayrı bir öğe yap. Miktar yoksa Türkiye'deki ortalama porsiyonu varsay.
 "tereyağlı", "ton balıklı", "cevizli" gibi içerikleri o yemeğin kalorisine kat.
-Her öğe için: text = kullanıcının yazdığı ilgili parça, name = kısa Türkçe yemek adı (içerikler dahil),
+Her öğe için: text = kullanıcının yazdığı/söylediği ilgili parça (fotoğrafta: gördüğün yemeğin kısa tarifi), name = kısa Türkçe yemek adı (içerikler dahil),
 grams = tahmini toplam gram, kcal/protein/carbs/fat = o gramın TOPLAM değerleri (g cinsinden).
 Yemek değilse boş liste döndür.
 
-Kullanıcının yazdığı: ${JSON.stringify(meal)}`;
+${meal.trim() ? `Kullanıcının ${media ? "notu" : "yazdığı"}: ${JSON.stringify(meal)}` : ""}`;
 
 // "ıspanak" → "Ispanak", "işkembe" → "İşkembe" (Türkçe i/ı)
 const capitalize = (t: string) => (t[0] === "i" ? "İ" : t[0] === "ı" ? "I" : (t[0] ?? "").toUpperCase()) + t.slice(1);
@@ -66,14 +75,14 @@ export function outputText(res: any): string {
     .join("");
 }
 
-export async function aiParseMeal(meal: string, apiKey: string): Promise<ParsedItem[]> {
+export async function aiParseMeal(meal: string, apiKey: string, media?: Media): Promise<ParsedItem[]> {
   let lastError = new Error("Yapay zekâ yanıt vermedi.");
   // Yoğunluk anlık olur: hepsi meşgulse 2 sn bekleyip bir tur daha dene
   for (let round = 0; round < 2; round++) {
     if (round) await new Promise((r) => setTimeout(r, 2000));
     for (const model of GEMINI_MODELS) {
       try {
-        return await callModel(model, meal, apiKey);
+        return await callModel(model, meal, apiKey, media);
       } catch (e) {
         lastError = e as Error;
         if (!(e as { retry?: boolean }).retry) throw e; // anahtar hatası vb.: diğer modeli denemek boşuna
@@ -83,7 +92,7 @@ export async function aiParseMeal(meal: string, apiKey: string): Promise<ParsedI
   throw lastError;
 }
 
-async function callModel(model: string, meal: string, apiKey: string): Promise<ParsedItem[]> {
+async function callModel(model: string, meal: string, apiKey: string, media?: Media): Promise<ParsedItem[]> {
   const res = await fetch(URL, {
     method: "POST",
     headers: {
@@ -94,7 +103,7 @@ async function callModel(model: string, meal: string, apiKey: string): Promise<P
     },
     body: JSON.stringify({
       model,
-      input: prompt(meal),
+      input: media ? [{ type: "text", text: prompt(meal, media) }, media] : prompt(meal),
       response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
     }),
   });
