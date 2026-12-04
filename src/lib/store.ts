@@ -1,22 +1,9 @@
 // Tüm veriler sadece telefonda (AsyncStorage) tutulur.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { goalCalories, type Profile } from "./energy";
+import { type Meal, mealAt } from "./meal";
 
-export type Meal = "kahvalti" | "ogle" | "aksam" | "ara";
-
-/** Öğünler: günlük hedefin payı ve simgesi */
-export const MEALS: { key: Meal; label: string; share: number; icon: "cafe" | "restaurant" | "moon" | "nutrition" }[] = [
-  { key: "kahvalti", label: "Kahvaltı", share: 0.25, icon: "cafe" },
-  { key: "ogle", label: "Öğle yemeği", share: 0.35, icon: "restaurant" },
-  { key: "aksam", label: "Akşam yemeği", share: 0.3, icon: "moon" },
-  { key: "ara", label: "Ara öğün", share: 0.1, icon: "nutrition" },
-];
-
-/** Saate göre öğün (eski, öğünsüz kayıtlar ve varsayılan seçim için) */
-export function mealAt(d: Date): Meal {
-  const h = d.getHours();
-  return h >= 5 && h < 11 ? "kahvalti" : h >= 11 && h < 16 ? "ogle" : h >= 16 && h < 22 ? "aksam" : "ara";
-}
+export { isMeal, type Meal, MEALS, mealAt } from "./meal";
 
 export const mealOf = (log: FoodLog): Meal => log.meal ?? mealAt(new Date(log.eaten_at));
 

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MealInput } from "../components/MealInput";
 import { Button, CalorieGauge, Card, HeaderIcon, LogList, MacroBars, MealRing, T, s, useColors } from "../components/ui";
 import { macroTargets } from "../lib/energy";
 import { sumTotals } from "../lib/nutrition";
@@ -57,6 +58,8 @@ export default function Home() {
         </View>
         <MacroBars eaten={totals} target={macroTargets(goal)} />
       </Card>
+
+      <MealInput />
 
       <Card>
         {MEALS.map((m, i) => {

@@ -9,7 +9,7 @@ import { scaleToGrams, sumTotals } from "../lib/nutrition";
 import { defaultUnit, type Food, gramsFor, type Modifier, parseMeal, type ParsedItem, per100, searchFoods } from "../lib/parse";
 import { aiParseMeal } from "../lib/ai";
 import { getPendingMedia } from "../lib/pending";
-import { addLogs, getApiKey, getGoal, logsForDay, type Meal, mealAt, MEALS } from "../lib/store";
+import { addLogs, getApiKey, getGoal, isMeal, logsForDay, type Meal, mealAt, MEALS } from "../lib/store";
 
 const FOODS = foodsJson as unknown as Food[]; // JSON tipi seyrek birimleri undefined olarak çıkarıyor
 const MODIFIERS = modifiersJson as Modifier[];
@@ -35,7 +35,8 @@ const unitLabel = (r: Row) =>
 export default function Result() {
   const c = useColors();
   const { text = "", media: hasMedia, meal: mealParam } = useLocalSearchParams<{ text?: string; media?: string; meal?: Meal }>();
-  const mealKey = MEALS.some((m) => m.key === mealParam) ? mealParam! : mealAt(new Date());
+  const explicitMeal = isMeal(mealParam) ? mealParam : null; // + ile seçildi ya da metinde söylendi
+  const [mealKey, setMealKey] = useState<Meal>(explicitMeal ?? mealAt(new Date()));
   const media = hasMedia === "1" ? getPendingMedia() : null;
   // Fotoğraf/seste yerleşik sistemin çözeceği metin yok; sadece varsa nota bakar
   const [rows, setRows] = useState<Row[]>(() => toRows(parseMeal(text, FOODS, MODIFIERS)));
@@ -53,8 +54,9 @@ export default function Result() {
     getApiKey().then(async (key) => {
       if (!key || (!text.trim() && !media)) return alive && setSource("offline");
       try {
-        const items = await aiParseMeal(text, key, media ?? undefined);
+        const { items, meal: aiMeal } = await aiParseMeal(text, key, media ?? undefined);
         if (!alive) return;
+        if (aiMeal && !explicitMeal) setMealKey(aiMeal); // sesle "ara öğün olarak" denmişse
         if (items.length) {
           setRows(toRows(items));
           setSource("ai");
@@ -216,21 +218,31 @@ export default function Result() {
         </T>
       </View>
 
+      <Card>
+        <T bold size={15}>Hangi öğün?</T>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {MEALS.map((m) => (
+            <Chip key={m.key} label={m.label} selected={m.key === mealKey} onPress={() => setMealKey(m.key)} />
+          ))}
+        </View>
+      </Card>
+
       <Button big title="Kaydet" icon="checkmark" onPress={save} loading={saving} disabled={known.length === 0} />
       <Button title="Vazgeç" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
     </ScrollView>
   );
 }
 
-function Chip({ label, onPress }: { label: string; onPress: () => void }) {
+function Chip({ label, onPress, selected }: { label: string; onPress: () => void; selected?: boolean }) {
   const c = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={selected === undefined ? "button" : "radio"}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
-      style={{ backgroundColor: c.soft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
+      style={{ backgroundColor: selected ? c.primary : c.soft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
     >
-      <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: selected ? c.onPrimary : c.primary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }

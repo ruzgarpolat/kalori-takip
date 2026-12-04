@@ -1,5 +1,6 @@
 // Öğün metnini Google Gemini (ücretsiz katman) ile çözümler.
 // Anahtar koda yazılmaz; kullanıcı Ayarlar'dan girer, sadece telefonda saklanır.
+import type { Meal } from "./meal"; // sadece tip: testler bu dosyayı node ile doğrudan yüklüyor
 import type { ParsedItem } from "./parse";
 
 // Biri yoğunsa (503) ya da kotası dolduysa (429) sıradakine geçilir; hepsi ücretsiz katmanda
@@ -18,6 +19,8 @@ const SCHEMA = {
         required: ["text", "name", "grams", "kcal", "protein", "carbs", "fat"],
       },
     },
+    // Kullanıcı öğünü söylediyse; söylemediyse boş
+    meal: { type: "string", enum: ["kahvalti", "ogle", "aksam", "ara", ""] },
   },
   required: ["items"],
 };
@@ -36,6 +39,7 @@ Her yemeği/içeceği ayrı bir öğe yap. Miktar yoksa Türkiye'deki ortalama p
 "tereyağlı", "ton balıklı", "cevizli" gibi içerikleri o yemeğin kalorisine kat.
 Her öğe için: text = kullanıcının yazdığı/söylediği ilgili parça (fotoğrafta: gördüğün yemeğin kısa tarifi), name = kısa Türkçe yemek adı (içerikler dahil),
 grams = tahmini toplam gram, kcal/protein/carbs/fat = o gramın TOPLAM değerleri (g cinsinden).
+Kullanıcı öğünü belirttiyse (kahvaltı, öğle yemeği, akşam yemeği, ara öğün) meal alanına kahvalti/ogle/aksam/ara yaz; belirtmediyse boş bırak.
 Yemek değilse boş liste döndür.
 
 ${meal.trim() ? `Kullanıcının ${media ? "notu" : "yazdığı"}: ${JSON.stringify(meal)}` : ""}`;
@@ -75,7 +79,9 @@ export function outputText(res: any): string {
     .join("");
 }
 
-export async function aiParseMeal(meal: string, apiKey: string, media?: Media): Promise<ParsedItem[]> {
+export type AiResult = { items: ParsedItem[]; meal: Meal | null };
+
+export async function aiParseMeal(meal: string, apiKey: string, media?: Media): Promise<AiResult> {
   let lastError = new Error("Yapay zekâ yanıt vermedi.");
   // Yoğunluk anlık olur: hepsi meşgulse 2 sn bekleyip bir tur daha dene
   for (let round = 0; round < 2; round++) {
@@ -92,7 +98,7 @@ export async function aiParseMeal(meal: string, apiKey: string, media?: Media): 
   throw lastError;
 }
 
-async function callModel(model: string, meal: string, apiKey: string, media?: Media): Promise<ParsedItem[]> {
+async function callModel(model: string, meal: string, apiKey: string, media?: Media): Promise<AiResult> {
   const res = await fetch(URL, {
     method: "POST",
     headers: {
@@ -114,5 +120,7 @@ async function callModel(model: string, meal: string, apiKey: string, media?: Me
     const retry = res.status === 429 || res.status >= 500 || res.status === 404; // yoğun / kota / model yok
     throw Object.assign(new Error(res.status === 429 ? "Ücretsiz kota doldu, sonra tekrar dene." : res.status >= 500 ? "Google şu an çok yoğun, birazdan tekrar dene." : msg), { retry });
   }
-  return toItems(JSON.parse(outputText(body)));
+  const json = JSON.parse(outputText(body));
+  const aiMeal = ["kahvalti", "ogle", "aksam", "ara"].includes(json?.meal) ? (json.meal as Meal) : null;
+  return { items: toItems(json), meal: aiMeal };
 }
