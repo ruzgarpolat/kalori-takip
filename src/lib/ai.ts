@@ -39,7 +39,7 @@ Her yemeği/içeceği ayrı bir öğe yap. Miktar yoksa Türkiye'deki ortalama p
 "tereyağlı", "ton balıklı", "cevizli" gibi içerikleri o yemeğin kalorisine kat.
 Her öğe için: text = kullanıcının yazdığı/söylediği ilgili parça (fotoğrafta: gördüğün yemeğin kısa tarifi), name = kısa Türkçe yemek adı (içerikler dahil),
 grams = tahmini toplam gram, kcal/protein/carbs/fat = o gramın TOPLAM değerleri (g cinsinden).
-Kullanıcı öğünü belirttiyse (kahvaltı, öğle yemeği, akşam yemeği, ara öğün) meal alanına kahvalti/ogle/aksam/ara yaz; belirtmediyse boş bırak.
+meal: kullanıcı öğünü AÇIKÇA söylediyse ("kahvaltıda", "öğle yemeği olarak", "akşam", "ara öğün") kahvalti/ogle/aksam/ara yaz. Söylemediyse MUTLAKA boş bırak; yemeğin türünden öğün tahmin etme.
 Yemek değilse boş liste döndür.
 
 ${meal.trim() ? `Kullanıcının ${media ? "notu" : "yazdığı"}: ${JSON.stringify(meal)}` : ""}`;

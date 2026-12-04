@@ -56,7 +56,8 @@ export default function Result() {
       try {
         const { items, meal: aiMeal } = await aiParseMeal(text, key, media ?? undefined);
         if (!alive) return;
-        if (aiMeal && !explicitMeal) setMealKey(aiMeal); // sesle "ara öğün olarak" denmişse
+        // Yazıdaki öğünü detectMeal zaten buldu; AI'ya sadece seste güvenilir (yoksa "salata → öğle" diye tahmin ediyor)
+        if (aiMeal && !explicitMeal && media?.type === "audio") setMealKey(aiMeal);
         if (items.length) {
           setRows(toRows(items));
           setSource("ai");
