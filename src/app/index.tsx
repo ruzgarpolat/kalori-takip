@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MealInput } from "../components/MealInput";
 import { Button, CalorieGauge, Card, HeaderIcon, LogList, MacroBars, MealRing, T, s, useColors } from "../components/ui";
 import { macroTargets } from "../lib/energy";
+import { connectHealth, type HealthDay, type HealthStatus, healthStatus, healthToday, openHealthConnectSettings } from "../lib/health";
 import { sumTotals } from "../lib/nutrition";
 import { deleteLog, type FoodLog, getGoal, getProfile, type Meal, mealOf, MEALS, logsForDay } from "../lib/store";
 
@@ -16,13 +17,22 @@ export default function Home() {
   const [goal, setGoal] = useState(2000);
   const [hasProfile, setHasProfile] = useState(true);
   const [open, setOpen] = useState<Meal | null>(null); // kayıtları açık olan öğün
+  const [health, setHealth] = useState<HealthStatus>("unsupported");
+  const [day, setDay] = useState<HealthDay | null>(null);
+
+  const loadHealth = useCallback(async () => {
+    const st = await healthStatus();
+    setHealth(st);
+    if (st === "ok") setDay(await healthToday());
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       logsForDay(new Date()).then(setLogs);
       getGoal().then(setGoal);
       getProfile().then((p) => setHasProfile(!!p));
-    }, []),
+      loadHealth();
+    }, [loadHealth]),
   );
 
   const remove = async (id: string) => {
@@ -58,6 +68,22 @@ export default function Home() {
         </View>
         <MacroBars eaten={totals} target={macroTargets(goal)} />
       </Card>
+
+      {health === "disconnected" && (
+        <Card>
+          <T bold size={17}>Samsung Health'i bağla</T>
+          <T muted>Adım, yakılan kalori, egzersiz, uyku ve kilon otomatik gelsin.</T>
+          <Button
+            title="Bağlan"
+            icon="fitness-outline"
+            onPress={async () => {
+              if (await connectHealth()) loadHealth();
+            }}
+          />
+        </Card>
+      )}
+
+      {health === "ok" && day && <HealthCard day={day} />}
 
       <MealInput />
 
@@ -122,5 +148,34 @@ function Side({ value, label }: { value: number; label: string }) {
       <T bold size={20}>{value.toLocaleString("tr-TR")}</T>
       <T muted size={14}>{label}</T>
     </View>
+  );
+}
+
+function HealthCard({ day }: { day: HealthDay }) {
+  const c = useColors();
+  const empty = !day.steps && !day.activeKcal && !day.exerciseMin && !day.sleepMin;
+  const sleep = day.sleepMin ? `${Math.floor(day.sleepMin / 60)} s ${day.sleepMin % 60} dk` : "–";
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Ionicons name="fitness-outline" size={20} color={c.primary} />
+        <T bold size={17}>Hareket</T>
+        <View style={{ flex: 1 }} />
+        {day.weightKg != null && <T muted size={14}>{`${day.weightKg.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} kg`}</T>}
+      </View>
+      <View style={{ flexDirection: "row" }}>
+        <Side value={day.activeKcal} label="Yakılan kcal" />
+        <Side value={day.steps} label="Adım" />
+        <Side value={day.exerciseMin} label="Egzersiz dk" />
+      </View>
+      <T muted size={14}>{`Uyku: ${sleep}`}</T>
+      {empty && (
+        <Pressable onPress={openHealthConnectSettings} accessibilityRole="button">
+          <T muted size={13}>
+            Veri gelmiyorsa Samsung Health › Ayarlar › Health Connect'ten paylaşımı aç. Health Connect ayarları için dokun.
+          </T>
+        </Pressable>
+      )}
+    </Card>
   );
 }
