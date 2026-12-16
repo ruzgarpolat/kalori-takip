@@ -46,6 +46,15 @@ export function goalCalories(p: Profile): number {
   return Math.max(dailyNeed(p) + GOALS[p.goal].delta, bmr(p));
 }
 
+/**
+ * Saatin ölçtüğü güne göre hedef: bazal + %10 sindirim + bugün yakılan aktif kalori.
+ * Hareket katsayısı yerine geçer; gün içinde hareket ettikçe artar.
+ */
+export function liveGoal(p: Profile, activeKcal: number): number {
+  const base = bmr(p);
+  return Math.max(Math.round(base * 1.1 + activeKcal) + GOALS[p.goal].delta, base);
+}
+
 /** Hedef kaloriden makro hedefleri (g): %50 karbonhidrat, %20 protein, %30 yağ */
 export function macroTargets(goal: number) {
   return {

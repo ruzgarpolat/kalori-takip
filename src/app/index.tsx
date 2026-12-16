@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MealInput } from "../components/MealInput";
 import { Button, CalorieGauge, Card, HeaderIcon, LogList, MacroBars, MealRing, T, s, useColors } from "../components/ui";
-import { macroTargets } from "../lib/energy";
+import { goalCalories, liveGoal, macroTargets } from "../lib/energy";
 import { connectHealth, type HealthDay, type HealthStatus, healthStatus, healthToday, openHealthConnectSettings } from "../lib/health";
 import { sumTotals } from "../lib/nutrition";
 import { deleteLog, type FoodLog, getGoal, getProfile, type Meal, mealOf, MEALS, logsForDay } from "../lib/store";
@@ -19,19 +19,28 @@ export default function Home() {
   const [open, setOpen] = useState<Meal | null>(null); // kayıtları açık olan öğün
   const [health, setHealth] = useState<HealthStatus>("unsupported");
   const [day, setDay] = useState<HealthDay | null>(null);
+  const [live, setLive] = useState(false); // hedef bugünkü harekete göre mi
 
   const loadHealth = useCallback(async () => {
     const st = await healthStatus();
     setHealth(st);
-    if (st === "ok") setDay(await healthToday());
+    if (st !== "ok") return;
+    const d = await healthToday();
+    setDay(d);
+    const [p, saved] = await Promise.all([getProfile(), getGoal()]);
+    // Elle girilmiş hedefe dokunma; profilden hesaplanmışsa harekete göre yenile
+    if (p && saved === goalCalories(p)) {
+      setGoal(liveGoal({ ...p, weight: d.weightKg ?? p.weight }, d.activeKcal));
+      setLive(true);
+    }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       logsForDay(new Date()).then(setLogs);
-      getGoal().then(setGoal);
+      setLive(false);
+      getGoal().then(setGoal).then(loadHealth);
       getProfile().then((p) => setHasProfile(!!p));
-      loadHealth();
     }, [loadHealth]),
   );
 
@@ -64,7 +73,7 @@ export default function Home() {
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Side value={totals.calories} label="Yenen" />
           <CalorieGauge eaten={totals.calories} goal={goal} />
-          <Side value={goal} label="Hedef" />
+          <Side value={goal} label={live ? "Bugünkü hedef" : "Hedef"} />
         </View>
         <MacroBars eaten={totals} target={macroTargets(goal)} />
       </Card>
@@ -83,7 +92,7 @@ export default function Home() {
         </Card>
       )}
 
-      {health === "ok" && day && <HealthCard day={day} />}
+      {health === "ok" && day && <HealthCard day={day} live={live} />}
 
       <MealInput />
 
@@ -151,7 +160,7 @@ function Side({ value, label }: { value: number; label: string }) {
   );
 }
 
-function HealthCard({ day }: { day: HealthDay }) {
+function HealthCard({ day, live }: { day: HealthDay; live: boolean }) {
   const c = useColors();
   const empty = !day.steps && !day.activeKcal && !day.exerciseMin && !day.sleepMin;
   const sleep = day.sleepMin ? `${Math.floor(day.sleepMin / 60)} s ${day.sleepMin % 60} dk` : "–";
@@ -169,6 +178,7 @@ function HealthCard({ day }: { day: HealthDay }) {
         <Side value={day.exerciseMin} label="Egzersiz dk" />
       </View>
       <T muted size={14}>{`Uyku: ${sleep}`}</T>
+      {live && <T muted size={13}>Hedefin bugünkü hareketine göre hesaplanıyor; hareket ettikçe artar.</T>}
       {empty && (
         <Pressable onPress={openHealthConnectSettings} accessibilityRole="button">
           <T muted size={13}>

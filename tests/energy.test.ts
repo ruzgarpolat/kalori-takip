@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bmr, dailyNeed, goalCalories, macroTargets, type Profile, validateProfile } from "../src/lib/energy.ts";
+import { bmr, dailyNeed, goalCalories, liveGoal, macroTargets, type Profile, validateProfile } from "../src/lib/energy.ts";
 
 const erkek: Profile = { sex: "erkek", age: 30, height: 180, weight: 80, activity: "hareketsiz", goal: "koru" };
 const kadin: Profile = { sex: "kadin", age: 25, height: 165, weight: 60, activity: "orta", goal: "koru" };
@@ -34,4 +34,11 @@ test("makro hedefleri kaloriyle tutarlı", () => {
   assert.deepEqual(m, { carbs_g: 250, protein_g: 100, fat_g: 67 });
   const kcal = m.carbs_g * 4 + m.protein_g * 4 + m.fat_g * 9;
   assert.ok(Math.abs(kcal - 2000) < 10);
+});
+
+test("günlük harekete göre hedef", () => {
+  assert.equal(liveGoal(erkek, 0), 1958); // 1780 × 1.1
+  assert.equal(liveGoal(erkek, 600), 2558);
+  assert.equal(liveGoal({ ...erkek, goal: "ver" }, 600), 2058);
+  assert.equal(liveGoal({ ...erkek, goal: "ver" }, 0), 1780); // bazalın altına inmez
 });
