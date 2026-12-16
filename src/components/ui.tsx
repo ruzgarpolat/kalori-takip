@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useTheme } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -22,26 +21,25 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 export const notify = (title: string, message: string) =>
   Platform.OS === "web" ? window.alert(`${title}\n\n${message}`) : Alert.alert(title, message);
 
+/** Tek koyu tema: grafit nötrler, köz turuncusu tek vurgu (kalan kalori, seçim) */
 export function useColors() {
-  const { colors, dark } = useTheme();
-  // Tema renkleri _layout.tsx'te düz metin olarak verilir; ikon/SVG bileşenleri string ister
-  const str = (v: unknown) => v as string;
   return {
-    primary: str(colors.primary),
-    background: str(colors.background),
-    card: str(colors.card),
-    text: str(colors.text),
-    border: str(colors.border),
-    muted: dark ? "#8E99A6" : "#7A8594",
-    soft: dark ? "#1C2E3D" : "#E6F2FC", // birincil rengin açık tonu: ikincil düğmeler, çipler
-    field: dark ? "#222C37" : "#EEF0F3",
-    onPrimary: dark ? "#08131D" : "#FFFFFF",
-    danger: dark ? "#FF7A6B" : "#E0533D",
-    accent: dark ? "#5FD8C0" : "#5ACFB8", // kalori yayı
-    bar: dark ? "#4AB0F5" : "#55B4F2", // makro çubukları, öğün halkaları
-    protein: "#D1603D",
-    carbs: "#D99A2B",
-    fat: "#4F86B8",
+    primary: "#EDEDED", // ana düğme: kırık beyaz, üstünde koyu yazı
+    background: "#141415",
+    card: "#19191B",
+    text: "#EDEDED",
+    secondary: "#A1A1A6",
+    border: "rgba(237,237,237,0.08)",
+    muted: "#85858B",
+    soft: "#232325",
+    field: "#232325",
+    onPrimary: "#141415",
+    danger: "#E5484D",
+    accent: "#FF7A45",
+    bar: "#A1A1A6",
+    protein: "#C98A6B",
+    carbs: "#C9AE6B",
+    fat: "#7F9BB8",
   };
 }
 
@@ -104,12 +102,12 @@ export function IconButton(props: {
       hitSlop={4}
       style={({ pressed }) => [
         s.iconButton,
-        { backgroundColor: props.active ? c.danger : c.soft },
+        { backgroundColor: props.active ? c.accent : c.soft },
         props.disabled && { opacity: 0.45 },
         pressed && { opacity: 0.8 },
       ]}
     >
-      <Ionicons name={props.icon} size={22} color={props.active ? "#fff" : c.primary} />
+      <Ionicons name={props.icon} size={20} color={props.active ? c.onPrimary : c.secondary} />
     </Pressable>
   );
 }
@@ -144,7 +142,7 @@ export function T(props: {
       style={{
         color: props.color ?? (props.muted ? c.muted : c.text),
         fontSize: props.size ?? 15,
-        fontWeight: props.bold ? "700" : "400",
+        fontWeight: props.bold ? "600" : "400",
         textAlign: props.center ? "center" : "auto",
         fontVariant: ["tabular-nums"],
       }}
@@ -157,7 +155,7 @@ export function T(props: {
 /** Küçük, büyük harfsiz bölüm başlığı */
 export function Label({ children }: { children: ReactNode }) {
   const c = useColors();
-  return <Text style={{ color: c.muted, fontSize: 13, fontWeight: "600" }}>{children}</Text>;
+  return <Text style={{ color: c.muted, fontSize: 13 }}>{children}</Text>;
 }
 
 /** Altı açık yay: ortada kalan (ya da aşılan) kalori */
@@ -197,8 +195,8 @@ export function MacroBars(props: {
   target: { protein_g: number; carbs_g: number; fat_g: number };
 }) {
   const items: [string, keyof typeof props.eaten][] = [
-    ["Karbonhidrat", "carbs_g"],
     ["Protein", "protein_g"],
+    ["Karbonhidrat", "carbs_g"],
     ["Yağ", "fat_g"],
   ];
   return (
@@ -214,12 +212,12 @@ function Bar({ label, value, max }: { label: string; value: number; max: number 
   const c = useColors();
   const p = max > 0 ? Math.min(value / max, 1) : 0;
   return (
-    <View style={{ flex: 1, alignItems: "center", gap: 8 }}>
-      <T muted size={13}>{label}</T>
-      <View style={{ alignSelf: "stretch", height: 7, borderRadius: 4, backgroundColor: c.field, overflow: "hidden" }}>
-        <View style={{ width: `${p * 100}%`, height: "100%", borderRadius: 4, backgroundColor: value > max ? c.danger : c.bar }} />
+    <View style={{ flex: 1, gap: 6 }}>
+      <T muted size={12}>{label}</T>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: c.soft, overflow: "hidden" }}>
+        <View style={{ width: `${p * 100}%`, height: "100%", backgroundColor: value > max ? c.danger : c.bar }} />
       </View>
-      <T bold size={13}>{`${Math.round(value)} / ${max} g`}</T>
+      <T size={13} color={c.secondary}>{`${Math.round(value)} / ${max} g`}</T>
     </View>
   );
 }
@@ -334,9 +332,9 @@ export function HeaderIcon(props: { icon: IconName; label: string; onPress: () =
 }
 
 export const s = StyleSheet.create({
-  screen: { padding: 16, gap: 14, paddingBottom: 40 },
+  screen: { padding: 20, gap: 24, paddingBottom: 40 },
   button: {
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 13,
     paddingHorizontal: 16,
     flexDirection: "row",
@@ -344,13 +342,13 @@ export const s = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  buttonBig: { paddingVertical: 17, borderRadius: 16 },
+  buttonBig: { paddingVertical: 16, borderRadius: 12 },
   buttonText: { fontSize: 16, fontWeight: "600" },
   buttonTextBig: { fontSize: 17 },
-  iconButton: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
-  card: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 14 },
-  input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
+  input: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   macros: { flexDirection: "row", gap: 8 },
-  macro: { flex: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
+  macro: { flex: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 },
 });

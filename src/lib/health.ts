@@ -10,6 +10,7 @@ import {
   requestPermission,
   SdkAvailabilityStatus,
 } from "react-native-health-connect";
+import { sportOf, type Workout } from "./training";
 
 const PERMS = [
   { accessType: "read", recordType: "Steps" },
@@ -17,6 +18,8 @@ const PERMS = [
   { accessType: "read", recordType: "ExerciseSession" },
   { accessType: "read", recordType: "SleepSession" },
   { accessType: "read", recordType: "Weight" },
+  { accessType: "read", recordType: "Distance" },
+  { accessType: "read", recordType: "HeartRate" },
 ] as const;
 
 export type HealthStatus = "unsupported" | "unavailable" | "disconnected" | "ok";
@@ -87,4 +90,38 @@ export async function healthToday(): Promise<HealthDay> {
     sleepMin: Math.round(sleep / 60),
     weightKg: weight,
   };
+}
+
+/** Yeni eklenen izinler (mesafe, nabız) eksikse yeniden bağlanmak gerekir */
+export async function missingPermissions(): Promise<boolean> {
+  const granted = new Set((await getGrantedPermissions()).map((p) => p.recordType));
+  return PERMS.some((p) => !granted.has(p.recordType));
+}
+
+/** Son 8 haftanın antrenmanları, yeniden eskiye; mesafe, kalori, nabız antrenman aralığından toplanır */
+export async function workouts(): Promise<Workout[]> {
+  const now = new Date();
+  const from = new Date(now.getTime() - 8 * 7 * 86400_000);
+  const { records } = await readRecords("ExerciseSession", { timeRangeFilter: between(from, now), ascendingOrder: false, pageSize: 200 });
+  return Promise.all(
+    records.map(async (r) => {
+      const range = { timeRangeFilter: between(new Date(r.startTime), new Date(r.endTime)) };
+      const [km, kcal, hr] = await Promise.all([
+        safe(aggregateRecord({ recordType: "Distance", ...range }).then((x) => x.DISTANCE.inKilometers), 0),
+        safe(aggregateRecord({ recordType: "ActiveCaloriesBurned", ...range }).then((x) => x.ACTIVE_CALORIES_TOTAL.inKilocalories), 0),
+        safe(aggregateRecord({ recordType: "HeartRate", ...range }).then((x) => x.BPM_AVG), 0),
+      ]);
+      const [sport, label] = sportOf(r.exerciseType);
+      return {
+        id: r.metadata?.id ?? r.startTime,
+        sport,
+        title: r.title || label,
+        start: r.startTime,
+        minutes: (+new Date(r.endTime) - +new Date(r.startTime)) / 60_000,
+        km: km >= 0.1 ? Math.round(km * 10) / 10 : null,
+        kcal: kcal > 0 ? Math.round(kcal) : null,
+        avgHr: hr > 0 ? Math.round(hr) : null,
+      };
+    }),
+  );
 }

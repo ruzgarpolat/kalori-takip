@@ -78,20 +78,19 @@ export function MealInput(props: { meal?: Meal; autoFocus?: boolean }) {
 
   return (
     <Card>
-      <T bold size={17}>Ne yedin?</T>
       <Input
         value={text}
         onChangeText={setText}
-        placeholder={props.meal ? "ör. 1 porsiyon pilav, tavuk şiş, ayran" : "ör. akşam yemeği olarak 2 dilim pizza ve ayran"}
+        placeholder={props.meal ? "1 porsiyon pilav, tavuk şiş, ayran" : "Ne yedin? Yaz, fotoğraf çek ya da söyle"}
         multiline
         autoFocus={props.autoFocus}
-        style={{ minHeight: 84, textAlignVertical: "top" }}
+        style={{ minHeight: 56, textAlignVertical: "top" }}
         accessibilityLabel="Yediklerin"
       />
       {recording ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <T bold color={c.danger}>Dinliyorum…</T>
+            <T bold color={c.accent}>Dinliyorum…</T>
             <T muted size={13}>Ne yediğini (ve hangi öğün olduğunu) söyle, bitince durdur.</T>
           </View>
           <IconButton icon="stop" label="Kaydı bitir" active onPress={toggleVoice} />
