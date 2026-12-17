@@ -39,6 +39,14 @@ export async function logsForDay(day: Date): Promise<FoodLog[]> {
     .sort((a, b) => a.eaten_at.localeCompare(b.eaten_at));
 }
 
+/** [start, end) aralığındaki kayıtlar */
+export async function logsBetween(start: Date, end: Date): Promise<FoodLog[]> {
+  return (await readAll()).filter((l) => {
+    const t = +new Date(l.eaten_at);
+    return t >= +start && t < +end;
+  });
+}
+
 export async function addLogs(items: Omit<FoodLog, "id" | "eaten_at" | "meal">[], meal: Meal) {
   const now = new Date().toISOString();
   const added = items.map((item, i) => ({ ...item, meal, id: `${Date.now()}-${i}`, eaten_at: now }));

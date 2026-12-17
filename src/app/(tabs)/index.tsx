@@ -81,6 +81,7 @@ export default function Home() {
           <T muted size={13}>{date}</T>
           <T bold size={28}>Bugün</T>
         </View>
+        <HeaderIcon icon="document-text-outline" label="Haftalık rapor" onPress={() => router.push("/report")} />
         <HeaderIcon icon="calendar-outline" label="Geçmiş" onPress={() => router.push("/history")} />
         <HeaderIcon icon="person-circle-outline" label="Ayarlar" onPress={() => router.push("/settings")} />
       </View>

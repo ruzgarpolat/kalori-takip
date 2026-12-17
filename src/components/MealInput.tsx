@@ -96,12 +96,18 @@ export function MealInput(props: { meal?: Meal; autoFocus?: boolean }) {
           <IconButton icon="stop" label="Kaydı bitir" active onPress={toggleVoice} />
         </View>
       ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Button title="Hesapla" disabled={!text.trim() || busy} onPress={() => go()} />
           </View>
           <IconButton icon="camera-outline" label="Fotoğraf çek" disabled={busy} onPress={() => photo(true)} />
           <IconButton icon="images-outline" label="Galeriden fotoğraf seç" disabled={busy} onPress={() => photo(false)} />
+          <IconButton
+            icon="barcode-outline"
+            label="Barkod okut"
+            disabled={busy}
+            onPress={() => router.push({ pathname: "/barcode", params: props.meal ? { meal: props.meal } : {} })}
+          />
           <IconButton icon="mic-outline" label="Sesle söyle" disabled={busy} onPress={toggleVoice} />
         </View>
       )}

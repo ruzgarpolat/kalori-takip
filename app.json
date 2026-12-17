@@ -72,6 +72,13 @@
             "minSdkVersion": 26
           }
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Paketli ürünlerin barkodunu okumak için kamera kullanılır.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "extra": {

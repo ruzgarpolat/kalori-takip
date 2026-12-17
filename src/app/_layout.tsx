@@ -23,6 +23,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="add" options={{ title: "Ekle" }} />
         <Stack.Screen name="result" options={{ title: "Hesaplama" }} />
+        <Stack.Screen name="barcode" options={{ title: "Barkod" }} />
+        <Stack.Screen name="report" options={{ title: "Haftalık rapor" }} />
         <Stack.Screen name="history" options={{ title: "Geçmiş" }} />
         <Stack.Screen name="settings" options={{ title: "Bilgilerim ve hedef" }} />
       </Stack>

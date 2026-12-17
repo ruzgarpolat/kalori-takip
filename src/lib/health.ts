@@ -126,3 +126,20 @@ export async function workouts(): Promise<Workout[]> {
   );
   return dedupe(list);
 }
+
+export type HealthWeek = { steps: number; activeKcal: number; sleepMin: number; nights: number; weights: number[] };
+
+/** Bir haftanın toplamları; uyku her gecenin 18:00–18:00 aralığına göre sayılır */
+export async function healthRange(start: Date, end: Date): Promise<HealthWeek> {
+  const range = { timeRangeFilter: between(start, end) };
+  const shifted = { timeRangeFilter: between(new Date(+start - 6 * 3600_000), new Date(+end - 6 * 3600_000)) };
+  const [steps, kcal, sleeps, weights] = await Promise.all([
+    safe(aggregateRecord({ recordType: "Steps", ...range }).then((r) => r.COUNT_TOTAL), 0),
+    safe(aggregateRecord({ recordType: "ActiveCaloriesBurned", ...range }).then((r) => r.ACTIVE_CALORIES_TOTAL.inKilocalories), 0),
+    safe(readRecords("SleepSession", { ...shifted, pageSize: 100 }).then((r) => r.records), []),
+    safe(readRecords("Weight", { ...range, ascendingOrder: true, pageSize: 100 }).then((r) => r.records.map((w) => w.weight.inKilograms)), []),
+  ]);
+  const nights = new Set(sleeps.map((x) => new Date(+new Date(x.endTime) - 12 * 3600_000).toDateString())).size;
+  const sleepMs = sleeps.reduce((a, x) => a + (+new Date(x.endTime) - +new Date(x.startTime)), 0);
+  return { steps: Math.round(steps), activeKcal: Math.round(kcal), sleepMin: Math.round(sleepMs / 60_000), nights, weights };
+}

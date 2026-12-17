@@ -1,4 +1,5 @@
-import { useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -55,9 +56,14 @@ export default function Training() {
       contentContainerStyle={[s.screen, { paddingTop: insets.top + 16 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.muted} colors={[c.accent]} progressBackgroundColor={c.card} />}
     >
-      <View>
-        <T muted size={13}>Son 8 hafta</T>
-        <T bold size={28}>Antrenman</T>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1 }}>
+          <T muted size={13}>Son 8 hafta</T>
+          <T bold size={28}>Antrenman</T>
+        </View>
+        <Pressable onPress={() => router.push("/report")} accessibilityRole="button" accessibilityLabel="Haftalık rapor" hitSlop={10}>
+          <Ionicons name="document-text-outline" size={24} color={c.text} />
+        </Pressable>
       </View>
 
       {state === "loading" && <ActivityIndicator color={c.muted} />}
