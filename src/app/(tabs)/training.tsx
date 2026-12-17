@@ -182,6 +182,23 @@ function WeekChart({ weeks }: { weeks: ReturnType<typeof weeklyMinutes> }) {
   );
 }
 
+// Saatteki Zone Koçu ile aynı renkler: zone altı, 1..5
+const ZONE_COLORS = ["#5E5E63", "#378ADD", "#1D9E75", "#EF9F27", "#D85A30", "#E24B4A"];
+
+/** Koşu süresinin zone'lara dağılımı, ince yığılı çubuk */
+function ZoneBar({ zones }: { zones: number[] }) {
+  const total = zones.reduce((a, b) => a + b, 0);
+  const top = zones.indexOf(Math.max(...zones));
+  return (
+    <View style={{ gap: 4, marginTop: 4 }}>
+      <View style={{ flexDirection: "row", height: 4, borderRadius: 2, overflow: "hidden" }}>
+        {zones.map((z, i) => (z > 0 ? <View key={i} style={{ flex: z, backgroundColor: ZONE_COLORS[i] }} /> : null))}
+      </View>
+      <T muted size={12}>{top === 0 ? "Çoğu zone altında" : `Çoğu zone ${top}'de · %${Math.round((zones[top] / total) * 100)}`}</T>
+    </View>
+  );
+}
+
 function Row({ w, first }: { w: Workout; first: boolean }) {
   const c = useColors();
   const d = new Date(w.start);
@@ -195,6 +212,7 @@ function Row({ w, first }: { w: Workout; first: boolean }) {
       <View style={{ flex: 1, gap: 2 }}>
         <T size={16}>{w.title}</T>
         <T muted size={13}>{w.avgHr ? `${when} · ort. ${w.avgHr} bpm` : when}</T>
+        {w.zones && <ZoneBar zones={w.zones} />}
       </View>
       <View style={{ alignItems: "flex-end", gap: 2 }}>
         <T size={15}>{main}</T>

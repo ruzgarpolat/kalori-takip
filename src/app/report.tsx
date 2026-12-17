@@ -6,7 +6,7 @@ import { bmr, macroTargets } from "../lib/energy";
 import { type HealthWeek, healthRange, healthStatus, workouts } from "../lib/health";
 import { energyBalance, fmtRange, nutritionWeek, weekBounds } from "../lib/report";
 import { getGoal, getProfile, logsBetween } from "../lib/store";
-import { fmtDuration, type Workout } from "../lib/training";
+import { fmtDuration, type Workout, zoneShare } from "../lib/training";
 
 type Data = {
   food: ReturnType<typeof nutritionWeek>;
@@ -88,6 +88,7 @@ function ReportBody({ d, days }: { d: Data; days: number }) {
   const w = health?.weights ?? [];
   const weightChange = w.length >= 2 ? Math.round((w[w.length - 1] - w[0]) * 10) / 10 : null;
   const minutes = d.ws.reduce((a, x) => a + x.minutes, 0);
+  const zs = zoneShare(d.ws, -Infinity, Infinity);
   const runKm = Math.round(d.ws.filter((x) => x.sport === "run").reduce((a, x) => a + (x.km ?? 0), 0) * 10) / 10;
   const diff = Math.round(minutes - d.prevMinutes);
   const tr = (n: number) => n.toLocaleString("tr-TR");
@@ -138,6 +139,7 @@ function ReportBody({ d, days }: { d: Data; days: number }) {
           <Line label="Önceki haftaya göre" value={`${diff >= 0 ? "+" : "−"}${fmtDuration(Math.abs(diff))}`} />
           <Line label="Antrenman sayısı" value={String(d.ws.length)} />
           {runKm > 0 && <Line label="Koşu" value={`${tr(runKm)} km`} />}
+          {zs && <Line label="Koşuda zone 1–2" value={`%${Math.round(zs.easy * 100)}`} />}
         </Section>
       )}
 

@@ -18,7 +18,26 @@ export type Workout = {
   km: number | null;
   kcal: number | null;
   avgHr: number | null;
+  zones?: number[] | null; // Zone Koçu: zone başına saniye, 0 = zone altı, 1..5
 };
+
+/** Zone Koçu oturum notuna "zones:0,12,1500,..." yazar */
+export function parseZones(notes?: string | null): number[] | null {
+  const m = notes?.match(/zones:([\d,]+)/);
+  if (!m) return null;
+  const z = m[1].split(",").map(Number);
+  return z.length === 6 && z.some((x) => x > 0) ? z : null;
+}
+
+/** Koşularda nabız zone'larının payı (Zone Koçu verisi olanlar). easy: zone 1–2, hard: zone 3+ */
+export function zoneShare(ws: Workout[], from: number, to: number): { total: number; easy: number; hard: number } | null {
+  const z = ws
+    .filter((w) => w.sport === "run" && w.zones && +new Date(w.start) >= from && +new Date(w.start) < to)
+    .reduce((a, w) => a.map((x, i) => x + w.zones![i]), [0, 0, 0, 0, 0, 0]);
+  const total = z.reduce((a, b) => a + b, 0);
+  if (total < 10 * 60) return null; // 10 dakikadan azsa yorum yapma
+  return { total, easy: (z[0] + z[1] + z[2]) / total, hard: (z[3] + z[4] + z[5]) / total };
+}
 
 // Health Connect ExerciseType kodları
 const TYPES: Record<number, [Sport, string]> = {
@@ -56,12 +75,13 @@ export function dedupe(ws: Workout[]): Workout[] {
   const kept: Workout[] = [];
   for (const w of [...ws].sort((a, b) => score(b) - score(a))) {
     const [s1, e1] = span(w);
-    const dup = kept.some((k) => {
+    const twin = kept.find((k) => {
       const [s2, e2] = span(k);
       const overlap = Math.min(e1, e2) - Math.max(s1, s2);
       return overlap > 0.5 * Math.min(e1 - s1, e2 - s2);
     });
-    if (!dup) kept.push(w);
+    if (!twin) kept.push({ ...w });
+    else if (!twin.zones && w.zones) twin.zones = w.zones; // Strava kaydı kalsa da Zone Koçu'nun zone'ları kaybolmasın
   }
   return kept.sort((a, b) => +new Date(b.start) - +new Date(a.start));
 }
@@ -116,6 +136,10 @@ export function coachNotes(ws: Workout[], now: Date): string[] {
   const recent = ws.filter((w) => +new Date(w.start) > +now - 3 * DAY);
   const hard = recent.filter((w) => w.minutes >= 60 || (w.avgHr ?? 0) >= 160).length;
   if (hard >= 3) notes.push("Son 3 günde 3 zorlu antrenman yaptın. Bugün dinlenme ya da hafif bir yürüyüş iyi gelir.");
+
+  // Yavaş koşular gerçekten yavaş mı: son 14 günde zone 3 ve üstü yarıdan fazlaysa
+  const zs = zoneShare(ws, +now - 14 * DAY, +now + 1);
+  if (zs && zs.hard > 0.5) notes.push(`Son 2 haftada koşu sürenin %${r(zs.hard * 100)}'i zone 3 ve üstünde. Kolay günlerde daha yavaş koş, zone 2'de kal.`);
 
   const lastAny = Math.max(...ws.map((w) => +new Date(w.start)));
   const idle = Math.floor((+now - lastAny) / DAY);

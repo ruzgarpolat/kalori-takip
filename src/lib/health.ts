@@ -10,7 +10,7 @@ import {
   requestPermission,
   SdkAvailabilityStatus,
 } from "react-native-health-connect";
-import { dedupe, sportOf, type Workout } from "./training";
+import { dedupe, parseZones, sportOf, type Workout } from "./training";
 
 const PERMS = [
   { accessType: "read", recordType: "Steps" },
@@ -121,6 +121,7 @@ export async function workouts(): Promise<Workout[]> {
         km: km >= 0.1 ? Math.round(km * 10) / 10 : null,
         kcal: kcal > 0 ? Math.round(kcal) : null,
         avgHr: hr > 0 ? Math.round(hr) : null,
+        zones: parseZones(r.notes),
       };
     }),
   );

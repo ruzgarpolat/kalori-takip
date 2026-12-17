@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coachNotes, dedupe, sportOf, weeklyMinutes, weekStart, type Workout } from "../src/lib/training.ts";
+import { coachNotes, dedupe, parseZones, sportOf, weeklyMinutes, weekStart, type Workout, zoneShare } from "../src/lib/training.ts";
 
 const now = new Date(2026, 11, 17, 12); // perşembe
 const w = (daysAgo: number, sport: Workout["sport"], minutes: number, km: number | null = null): Workout => ({
@@ -53,4 +53,18 @@ test("aynı antrenmanın kopyası ayıklanır, verisi zengin olan kalır", () =>
   const other = { ...w(3, "bike", 60), id: "b" };
   const out = dedupe([samsung, strava, other]);
   assert.deepEqual(out.map((x) => x.id), ["v", "b"]);
+});
+
+test("Zone Koçu notundan zone'lar okunur, Strava ikizine taşınır", () => {
+  assert.deepEqual(parseZones("zones:0,60,1200,300,0,0"), [0, 60, 1200, 300, 0, 0]);
+  assert.equal(parseZones("Sabah koşusu"), null);
+  assert.equal(parseZones("zones:0,0,0,0,0,0"), null);
+  const t = "2026-12-16T07:00:00Z";
+  const strava = { id: "s", sport: "run" as const, title: "Koşu", start: t, minutes: 30, km: 5, kcal: 300, avgHr: 150 };
+  const zk = { id: "z", sport: "run" as const, title: "Zone Koçu · Serbest", start: t, minutes: 29, km: 4.9, kcal: null, avgHr: 149, zones: [0, 0, 1200, 540, 0, 0] };
+  const [kept] = dedupe([zk, strava]);
+  assert.equal(kept.id, "s");
+  assert.deepEqual(kept.zones, zk.zones);
+  const share = zoneShare([kept], 0, Infinity)!;
+  assert.equal(Math.round(share.easy * 100), 69);
 });
