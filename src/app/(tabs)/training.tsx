@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Rect } from "react-native-svg";
 import { Button, Card, T, s, useColors } from "../../components/ui";
@@ -30,6 +30,19 @@ export default function Training() {
     }, [load]),
   );
 
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => st === "active" && load().catch(() => {}));
+    return () => sub.remove();
+  }, [load]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await load()
+      .catch(() => {})
+      .finally(() => setRefreshing(false));
+  };
+
   const now = new Date();
   const weeks = weeklyMinutes(list, now);
   const thisWeek = weeks[weeks.length - 1].total;
@@ -38,7 +51,10 @@ export default function Training() {
   const shown = filter === "all" ? list : list.filter((w) => w.sport === filter);
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { paddingTop: insets.top + 16 }]}>
+    <ScrollView
+      contentContainerStyle={[s.screen, { paddingTop: insets.top + 16 }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.muted} colors={[c.accent]} progressBackgroundColor={c.card} />}
+    >
       <View>
         <T muted size={13}>Son 8 hafta</T>
         <T bold size={28}>Antrenman</T>

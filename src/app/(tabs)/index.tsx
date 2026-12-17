@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { MealInput } from "../../components/MealInput";
@@ -36,14 +36,31 @@ export default function Home() {
     }
   }, []);
 
+  const [refreshing, setRefreshing] = useState(false);
+  const load = useCallback(async () => {
+    logsForDay(new Date()).then(setLogs);
+    getProfile().then((p) => setHasProfile(!!p));
+    setLive(false);
+    setGoal(await getGoal());
+    await loadHealth();
+  }, [loadHealth]);
+
   useFocusEffect(
     useCallback(() => {
-      logsForDay(new Date()).then(setLogs);
-      setLive(false);
-      getGoal().then(setGoal).then(loadHealth);
-      getProfile().then((p) => setHasProfile(!!p));
-    }, [loadHealth]),
+      load();
+    }, [load]),
   );
+
+  // Samsung Health'e bakıp geri dönünce de yenilensin
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => st === "active" && load());
+    return () => sub.remove();
+  }, [load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load().finally(() => setRefreshing(false));
+  };
 
   const remove = async (id: string) => {
     await deleteLog(id);
@@ -55,7 +72,10 @@ export default function Home() {
   const date = `${now.toLocaleDateString("tr-TR", { weekday: "long" })}, ${now.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}`;
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { paddingTop: insets.top + 16 }]}>
+    <ScrollView
+      contentContainerStyle={[s.screen, { paddingTop: insets.top + 16 }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.muted} colors={[c.accent]} progressBackgroundColor={c.card} />}
+    >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
         <View style={{ flex: 1 }}>
           <T muted size={13}>{date}</T>

@@ -10,7 +10,7 @@ import {
   requestPermission,
   SdkAvailabilityStatus,
 } from "react-native-health-connect";
-import { sportOf, type Workout } from "./training";
+import { dedupe, sportOf, type Workout } from "./training";
 
 const PERMS = [
   { accessType: "read", recordType: "Steps" },
@@ -103,7 +103,7 @@ export async function workouts(): Promise<Workout[]> {
   const now = new Date();
   const from = new Date(now.getTime() - 8 * 7 * 86400_000);
   const { records } = await readRecords("ExerciseSession", { timeRangeFilter: between(from, now), ascendingOrder: false, pageSize: 200 });
-  return Promise.all(
+  const list = await Promise.all(
     records.map(async (r) => {
       const range = { timeRangeFilter: between(new Date(r.startTime), new Date(r.endTime)) };
       const [km, kcal, hr] = await Promise.all([
@@ -124,4 +124,5 @@ export async function workouts(): Promise<Workout[]> {
       };
     }),
   );
+  return dedupe(list);
 }

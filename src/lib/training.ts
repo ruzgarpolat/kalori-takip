@@ -46,6 +46,26 @@ export function sportOf(exerciseType: number): [Sport, string] {
 
 const DAY = 86400_000;
 
+/**
+ * Aynı antrenman iki uygulamadan gelebilir (saat → Samsung Health, bir de Strava).
+ * Süresinin yarısından fazlası çakışan kayıtlardan daha çok veri taşıyanı kalır.
+ */
+export function dedupe(ws: Workout[]): Workout[] {
+  const score = (w: Workout) => (w.km ? 2 : 0) + (w.avgHr ? 2 : 0) + (w.kcal ? 1 : 0) + w.minutes / 1e4;
+  const span = (w: Workout) => [+new Date(w.start), +new Date(w.start) + w.minutes * 60_000];
+  const kept: Workout[] = [];
+  for (const w of [...ws].sort((a, b) => score(b) - score(a))) {
+    const [s1, e1] = span(w);
+    const dup = kept.some((k) => {
+      const [s2, e2] = span(k);
+      const overlap = Math.min(e1, e2) - Math.max(s1, s2);
+      return overlap > 0.5 * Math.min(e1 - s1, e2 - s2);
+    });
+    if (!dup) kept.push(w);
+  }
+  return kept.sort((a, b) => +new Date(b.start) - +new Date(a.start));
+}
+
 /** Pazartesi 00:00 */
 export function weekStart(d: Date): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());

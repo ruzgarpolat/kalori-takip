@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coachNotes, sportOf, weeklyMinutes, weekStart, type Workout } from "../src/lib/training.ts";
+import { coachNotes, dedupe, sportOf, weeklyMinutes, weekStart, type Workout } from "../src/lib/training.ts";
 
 const now = new Date(2026, 11, 17, 12); // perşembe
 const w = (daysAgo: number, sport: Workout["sport"], minutes: number, km: number | null = null): Workout => ({
@@ -45,4 +45,12 @@ test("koç: 3 hafta artış ve güç hatırlatması", () => {
 test("koç: boş geçmiş ve uzun ara", () => {
   assert.match(coachNotes([], now)[0], /kaydettiğinde/);
   assert.ok(coachNotes([w(6, "strength", 40)], now).some((x) => /6 gündür/.test(x)));
+});
+
+test("aynı antrenmanın kopyası ayıklanır, verisi zengin olan kalır", () => {
+  const samsung = { ...w(1, "run", 45, null), id: "s", avgHr: 150 };
+  const strava = { ...w(1, "run", 46, 8.1), id: "v", start: new Date(+new Date(samsung.start) + 60_000).toISOString(), avgHr: 150 };
+  const other = { ...w(3, "bike", 60), id: "b" };
+  const out = dedupe([samsung, strava, other]);
+  assert.deepEqual(out.map((x) => x.id), ["v", "b"]);
 });
